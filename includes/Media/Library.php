@@ -29,6 +29,9 @@ class Library {
 			\add_action( 'admin_init', array( $this, 'override_list_view_mode_url' ) );
 			\add_action( 'admin_head', array( $this, 'hide_list_view_button' ) );
 
+			// Infinite scrolling doesn't fit the API-backed nature of a DAM solution.
+			\add_filter( 'media_library_infinite_scrolling', '__return_false' );
+
 			\add_action( 'wp_enqueue_media', array( $this, 'add_custom_media_modal_filters' ) );
 		}
 	}
