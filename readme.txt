@@ -46,6 +46,11 @@ Yes, all long-running tasks are available via the `wp imageshhop` command. You c
 
 == Changelog ==
 
+= 1.8.1 (TBD) =
+* Bugfix: Add support for more plugins that check for physical files. (Resolves issues with for example `og:image` tags in popular SEO plugins)
+* Enhancement: Make undeclared image sizes use the resized full image by default to reduce the default size of fallback images.
+* Enhancement: Disabled the new infinite scroll in WordPress core, as it does not behave as well for API-backed solutions.
+
 = 1.8.0 (2026-11-06) =
 * Enhancement: Improved media library loading by not preparing certain image files until the user actively chooses to use them.
 * Enhancement: Added debug tools for regenerating media permalinks.
