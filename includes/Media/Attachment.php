@@ -358,6 +358,22 @@ class Attachment {
 	}
 
 	/**
+	 * The size to serve when no requested size matches, like core: the threshold-scaled `full`
+	 * size, falling back to the unscaled original for caches without it.
+	 *
+	 * @param array $media_details The cached Imageshop media sizes.
+	 *
+	 * @return array|null
+	 */
+	private function get_fallback_size( $media_details ) {
+		if ( ! empty( $media_details['sizes']['full'] ) ) {
+			return $media_details['sizes']['full'];
+		}
+
+		return isset( $media_details['sizes']['original'] ) ? $media_details['sizes']['original'] : null;
+	}
+
+	/**
 	 * Whether the current request is a media screen that edits, or offers to edit, this
 	 * attachment's file in place. Imageshop media may only be cropped in the block editor,
 	 * which creates a local copy instead.
@@ -1311,12 +1327,12 @@ class Attachment {
 			} elseif ( ! empty( $media_details['sizes']['thumbnail'] ) && $media_details['sizes']['thumbnail']['width'] >= $size[0] && $media_details['sizes']['thumbnail']['width'] >= $size[1] ) {
 				$data = $media_details['sizes']['thumbnail'];
 			} else {
-				$data = $media_details['sizes']['original'];
+				$data = $this->get_fallback_size( $media_details );
 			}
 		} elseif ( ! empty( $media_details['sizes'][ $size ] ) ) {
 			$data = $media_details['sizes'][ $size ];
-		} elseif ( isset( $media_details['sizes']['original'] ) ) {
-			$data = $media_details['sizes']['original'];
+		} else {
+			$data = $this->get_fallback_size( $media_details );
 		}
 		// If we still don't have a match at this point, return false.
 		if ( empty( $data ) ) {
