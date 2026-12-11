@@ -56,6 +56,7 @@ class Attachment {
 
 			\add_filter( 'get_attached_file', array( $this, 'filter_virtual_attachment_file' ), 10, 2 );
 			\add_filter( 'get_post_metadata', array( $this, 'filter_virtual_attachment_metadata' ), 10, 4 );
+			\add_filter( 'wp_prepare_attachment_for_js', array( $this, 'filter_virtual_attachment_filename' ), 10, 2 );
 
 			\add_filter( 'rest_request_before_callbacks', array( $this, 'flag_image_edit_request' ), 10, 3 );
 			\add_filter( 'wp_edited_image_metadata', array( $this, 'flag_cropped_attachment_as_local_only' ), 10, 2 );
@@ -297,18 +298,18 @@ class Attachment {
 	 * meta - see should_override_media() usage throughout this class).
 	 *
 	 * Without this, core's `get_attached_file()` returns an empty string for these attachments,
-	 * which makes `wp_get_original_image_path()` fail and blocks the block editor's image-crop
-	 * REST endpoint (`WP_REST_Attachments_Controller::edit_media_item()`) with
-	 * "Unable to get meta information for file." before it ever attempts to load the image.
+	 * and `wp_attachment_is()` rejects any attachment without an attached file before it looks
+	 * at the mime type. `wp_attachment_is_image()` is then false, which hides these images from
+	 * anything validating attachments that way, such as Yoast SEO's Open Graph images and ACF's
+	 * image fields, and blocks the block editor's image-crop REST endpoint.
 	 *
-	 * Only applied during that request (see flag_image_edit_request()), as other core
-	 * features, such as `srcset` calculation, would otherwise treat the synthetic file as
-	 * existing in the local uploads directory.
+	 * The returned path never exists on disk. Core guards its file operations with
+	 * `file_exists()`, and `_load_image_to_edit_path()` falls back to fetching the image from
+	 * `wp_get_attachment_url()`, which points at the Imageshop CDN.
 	 *
-	 * The returned path never needs to exist on disk: WP's `_load_image_to_edit_path()` (see
-	 * wp-admin/includes/image.php) falls back to fetching the image over HTTP from
-	 * `wp_get_attachment_url()` - which this plugin already points at the Imageshop CDN via
-	 * `attachment_url()` - whenever `file_exists()` on the attached-file path returns false.
+	 * Only provided once the Imageshop sizes are cached and resolved, so `image_downsize()`
+	 * keeps failing over to attachment_image_src() otherwise, and never where the media
+	 * screen could offer to edit the image in place (see is_media_screen_context()).
 	 *
 	 * @param string|false $file          The resolved attached file path, or empty if none stored.
 	 * @param int          $attachment_id Attachment ID.
@@ -316,7 +317,7 @@ class Attachment {
 	 * @return string|false
 	 */
 	public function filter_virtual_attachment_file( $file, $attachment_id ) {
-		if ( ! $this->is_editing_image_via_rest || ! empty( $file ) || ! $this->should_override_media( $attachment_id ) ) {
+		if ( ! empty( $file ) || ! $this->should_override_media( $attachment_id ) ) {
 			return $file;
 		}
 
@@ -326,11 +327,74 @@ class Attachment {
 
 		$media_sizes = $this->get_cached_imageshop_media_sizes( $attachment_id );
 
-		if ( false === $media_sizes ) {
+		if ( false === $media_sizes || $this->is_attachment_unresolved( $attachment_id ) ) {
+			return $file;
+		}
+
+		if ( ! $this->is_editing_image_via_rest && $this->is_media_screen_context( $attachment_id ) ) {
 			return $file;
 		}
 
 		return \trailingslashit( \wp_upload_dir()['basedir'] ) . 'imageshop-virtual-' . $attachment_id . '-' . $media_sizes['sizes']['original']['file'];
+	}
+
+	/**
+	 * Keep the synthetic attached file out of the media library's file name, which other
+	 * plugins, such as ACF, use to derive the file type.
+	 *
+	 * @param array    $response   Attachment data for JavaScript.
+	 * @param \WP_Post $attachment Attachment object.
+	 *
+	 * @return array
+	 */
+	public function filter_virtual_attachment_filename( $response, $attachment ) {
+		$prefix = 'imageshop-virtual-' . $attachment->ID . '-';
+
+		if ( isset( $response['filename'] ) && 0 === \strpos( $response['filename'], $prefix ) ) {
+			$response['filename'] = '';
+		}
+
+		return $response;
+	}
+
+	/**
+	 * Whether the current request is a media screen that edits, or offers to edit, this
+	 * attachment's file in place. Imageshop media may only be cropped in the block editor,
+	 * which creates a local copy instead.
+	 *
+	 * @param int $attachment_id Attachment ID.
+	 *
+	 * @return bool
+	 */
+	private function is_media_screen_context( $attachment_id ) {
+		global $pagenow;
+
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only request context checks.
+		if ( \wp_doing_ajax() ) {
+			$action = isset( $_REQUEST['action'] ) ? \sanitize_key( \wp_unslash( $_REQUEST['action'] ) ) : '';
+
+			return \in_array( $action, array( 'image-editor', 'imgedit-preview' ), true );
+		}
+
+		if ( ! \is_admin() ) {
+			return false;
+		}
+
+		if ( \in_array( $pagenow, array( 'upload.php', 'media-upload.php', 'async-upload.php' ), true ) ) {
+			return true;
+		}
+
+		if ( 'post.php' === $pagenow ) {
+			$post_id = isset( $_REQUEST['post'] ) ? \absint( $_REQUEST['post'] ) : 0;
+			if ( ! $post_id && isset( $_REQUEST['post_ID'] ) ) {
+				$post_id = \absint( $_REQUEST['post_ID'] );
+			}
+
+			return (int) $attachment_id === $post_id;
+		}
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+
+		return false;
 	}
 
 	/**
