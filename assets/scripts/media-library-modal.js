@@ -220,18 +220,23 @@
 				priority: -75
 			}).render() );
 
-			this.toolbar.set( 'ImageshopInterfaceFiltersLabel', new wp.media.view.Label({
-				value: ( ImageshopMediaLibrary.labels ? ImageshopMediaLibrary.labels.interfaces.label : 'Imageshop Interface' ),
-				attributes: {
-					'for': 'imageshop-media-library-interface'
-				},
-				priority: -75
-			}).render() );
-			this.toolbar.set( 'ImageshopInterfaceFilters', new ImageshopInterfaceFilters({
-				controller: this.controller,
-				model:      this.collection.props,
-				priority: -75
-			}).render() );
+			// Only offer an interface selector when the API key exposes more than one interface.
+			const hasMultipleInterfaces = ( ImageshopMediaLibrary.interfaces || [] ).length > 1;
+
+			if ( hasMultipleInterfaces ) {
+				this.toolbar.set( 'ImageshopInterfaceFiltersLabel', new wp.media.view.Label({
+					value: ( ImageshopMediaLibrary.labels ? ImageshopMediaLibrary.labels.interfaces.label : 'Imageshop Interface' ),
+					attributes: {
+						'for': 'imageshop-media-library-interface'
+					},
+					priority: -75
+				}).render() );
+				this.toolbar.set( 'ImageshopInterfaceFilters', new ImageshopInterfaceFilters({
+					controller: this.controller,
+					model:      this.collection.props,
+					priority: -75
+				}).render() );
+			}
 
 			this.toolbar.set( 'ImageshopLanguageFilterLabel', new wp.media.view.Label({
 				value: ( ImageshopMediaLibrary.labels ? ImageshopMediaLibrary.labels.language.label : 'Imageshop Language' ),
@@ -305,18 +310,20 @@
 				} );
 			}
 
-			if ( ImageshopInterfaceDOM && ImageshopCategoryDOM ) {
-				attachInterfaceChangeHandler();
-			} else {
-				ImageshopSelectorTimer = setInterval( () => {
-					setSelectors();
+			if ( hasMultipleInterfaces ) {
+				if ( ImageshopInterfaceDOM && ImageshopCategoryDOM ) {
+					attachInterfaceChangeHandler();
+				} else {
+					ImageshopSelectorTimer = setInterval( () => {
+						setSelectors();
 
-					if ( ImageshopInterfaceDOM && ImageshopCategoryDOM ) {
-						clearInterval( ImageshopSelectorTimer );
+						if ( ImageshopInterfaceDOM && ImageshopCategoryDOM ) {
+							clearInterval( ImageshopSelectorTimer );
 
-						attachInterfaceChangeHandler();
-					}
-				}, 500 );
+							attachInterfaceChangeHandler();
+						}
+					}, 500 );
+				}
 			}
 		}
 	});
