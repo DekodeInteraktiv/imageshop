@@ -350,14 +350,100 @@
 
 	const labels = ImageshopMediaLibrary.labels.prepare;
 
-	const getPending = function ( view ) {
+	const getSelection = function ( view ) {
 		const state =
 			view.controller && view.controller.state && view.controller.state();
 		const selection = state && state.get( 'selection' );
 
-		return selection && selection.models
-			? selection.filter( ( model ) => model.get( 'imageshopPending' ) )
+		return selection && selection.models ? selection.models : null;
+	};
+
+	const getPending = function ( view ) {
+		const models = getSelection( view );
+
+		return models
+			? models.filter( ( model ) => model.get( 'imageshopPending' ) )
 			: null;
+	};
+
+	/*
+	 * Imageshop generates each image size the first time it is requested, which for large
+	 * originals takes several seconds. When a selection button is clicked, request the size
+	 * that will be inserted and keep the modal open until it has loaded, so the editor does
+	 * not show an empty image after the modal closes. Never request sizes while browsing.
+	 */
+	const WARM_TIMEOUT = 10000;
+	const warmed = {};
+
+	const isImageshopImage = ( model ) =>
+		model.has( 'imageshopPending' ) && 'image' === model.get( 'type' );
+
+	const getInsertUrl = function ( model ) {
+		const sizes = model.get( 'sizes' ) || {};
+		let size = 'large';
+
+		if ( wp.data && wp.data.select( 'core/block-editor' ) ) {
+			const settings = wp.data.select( 'core/block-editor' ).getSettings();
+
+			if ( settings && settings.imageDefaultSize ) {
+				size = settings.imageDefaultSize;
+			}
+		}
+
+		return ( sizes[ size ] || sizes.full || {} ).url || model.get( 'url' );
+	};
+
+	// Never request unconfirmed media, its URLs do not work until it is prepared.
+	const warm = function ( model ) {
+		if ( ! isImageshopImage( model ) || model.get( 'imageshopPending' ) ) {
+			return null;
+		}
+
+		const url = getInsertUrl( model );
+
+		if ( ! url ) {
+			return null;
+		}
+
+		if ( ! warmed[ url ] ) {
+			warmed[ url ] = { done: false };
+			warmed[ url ].promise = new Promise( ( resolve ) => {
+				const image = new window.Image();
+
+				image.onload = image.onerror = () => {
+					warmed[ url ].done = true;
+					resolve();
+				};
+				image.src = url;
+			} );
+		}
+
+		return warmed[ url ];
+	};
+
+	const isWarm = function ( model ) {
+		const entry = warm( model );
+
+		return ! entry || entry.done;
+	};
+
+	const waitForWarm = function ( models ) {
+		const loading = models.filter( ( model ) => ! isWarm( model ) );
+
+		if ( ! loading.length ) {
+			return Promise.resolve();
+		}
+
+		loading.forEach( ( model ) => model.set( 'imageshopPreparing', true ) );
+
+		return Promise.race( [
+			Promise.all( loading.map( ( model ) => warm( model ).promise ) ),
+			new Promise( ( resolve ) => setTimeout( resolve, WARM_TIMEOUT ) ),
+		] ).then( () =>
+			loading.forEach( ( model ) =>
+				model.set( 'imageshopPreparing', false )
+			)
+		);
 	};
 
 	const prepare = function ( models ) {
@@ -442,20 +528,31 @@
 	Button.prototype.click = function ( event ) {
 		const requiresSelection =
 			this.options.requires && this.options.requires.selection;
-		const pending = requiresSelection ? getPending( this ) : null;
+		const selected = ( requiresSelection && getSelection( this ) ) || [];
+		const pending = selected.filter( ( model ) =>
+			model.get( 'imageshopPending' )
+		);
+		const images = selected.filter( isImageshopImage );
 
-		if ( ! pending || ! pending.length || this.model.get( 'disabled' ) ) {
+		if (
+			this.model.get( 'disabled' ) ||
+			( ! pending.length && images.every( isWarm ) )
+		) {
 			return buttonClick.apply( this, arguments );
 		}
 
 		event.preventDefault();
 
-		prepare( pending ).then( ( prepared ) => {
-			// The modal may have been closed while waiting.
-			if ( prepared && this.$el.is( ':visible' ) ) {
-				buttonClick.call( this, event );
-			}
-		} );
+		( pending.length ? prepare( pending ) : Promise.resolve( true ) )
+			.then( ( prepared ) =>
+				prepared ? waitForWarm( images ).then( () => true ) : false
+			)
+			.then( ( prepared ) => {
+				// The modal may have been closed while waiting.
+				if ( prepared && this.$el.is( ':visible' ) ) {
+					buttonClick.call( this, event );
+				}
+			} );
 	};
 
 	const Toolbar = wp.media.view.Toolbar;
@@ -477,7 +574,7 @@
 	Toolbar.prototype.refresh = function () {
 		toolbarRefresh.apply( this, arguments );
 
-		const preparing = ( getPending( this ) || [] ).some( ( model ) =>
+		const preparing = ( getSelection( this ) || [] ).some( ( model ) =>
 			model.get( 'imageshopPreparing' )
 		);
 
