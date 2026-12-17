@@ -94,4 +94,31 @@
 			}).render() );
 		}
 	});
+
+	/**
+	 * Use the Imageshop preview thumbnail in the media library's attachment details modal.
+	 *
+	 * Core previews `sizes.full` (older versions `sizes.large` first), which for Imageshop media can
+	 * be a very large rendition. Both are pointed at the thumbnail, but only in the template data and
+	 * never in the attachment model, so the thumbnail URL can never be picked up as an image size
+	 * elsewhere. The template only reads these sizes for the preview image.
+	 */
+	const TwoColumn = wp.media.view.Attachment.Details.TwoColumn;
+	const twoColumnTemplate = TwoColumn.prototype.template;
+	TwoColumn.prototype.template = function ( data ) {
+		if ( data && 'image' === data.type && data.imageshopPreview ) {
+			const preview = { url: data.imageshopPreview };
+
+			data = {
+				...data,
+				sizes: {
+					...data.sizes,
+					full: preview,
+					large: preview,
+				},
+			};
+		}
+
+		return twoColumnTemplate.call( this, data );
+	};
 })();

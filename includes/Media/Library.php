@@ -55,6 +55,7 @@ class Library {
 				array(
 					'media-editor',
 					'media-views',
+					'media-grid',
 					'wp-api-fetch',
 				),
 				$this->asset_version( 'assets/scripts/media-library.js' )
