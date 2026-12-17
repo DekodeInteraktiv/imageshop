@@ -3,7 +3,7 @@ Tags: media library, media cdn, DAM
 Requires at least: 7.1
 Requires PHP: 7.4
 Tested up to: 7.2
-Stable tag: 1.8.0
+Stable tag: 1.9.0
 License: GPLv2
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -46,7 +46,7 @@ Yes, all long-running tasks are available via the `wp imageshhop` command. You c
 
 == Changelog ==
 
-= 1.8.1 (TBD) =
+= 1.9.0 (2026-12-17) =
 * Bugfix: Add support for more plugins that check for physical files. (Resolves issues with for example `og:image` tags in popular SEO plugins).
 * Bugfix: Guard against missing API lists that caused could cause fatal errors in newer versions of PHP 8.
 * Enhancement: Make undeclared image sizes use the resized full image by default to reduce the default size of fallback images.
@@ -70,26 +70,3 @@ Yes, all long-running tasks are available via the `wp imageshhop` command. You c
 * Enhancement: Added support for native image cropping, creating a local copy of your cropped variation.
 * Enhancement: Added support for custom CDN domains for users who have this set up.
 * Enhancement: Added more user-friendly feedback when validating settings.
-
-= 1.6.2 & 1.6.3 (2026-09-02) =
-* Security: Ensure correct permissions are set when storing the Imageshop API key in the WordPress options table, to prevent unauthorized access.
-* Enhancement: Improved filename generation to give more user-friendly names to files presented in your content.
-* Enhancement: Added legacy styling for users not on WordPress 7.0 or later to properly display the media modal.
-
-= 1.6.1 (2026-07-10) =
-* Bugfix: Fixed a bug that could lead to pixelated smaller images being upscaled when `theme.json` had a non-pixel value as `contentWidth`.
-* Bugfix: Fixed a race condition leading to duplicate API calls for images without an Imageship ID associated with them.
-
-= 1.6.0 (2026-05-27) =
-* Feature: Introduced on-demand image permalinks, replacing the previous statically generated permalink variations for more flexible and up-to-date image URL handling.
-* Feature: Added support for an 'original' size option when inserting images, with refined logic for deriving the full image size.
-* Enhancement: Category filters in the media library now adapt based on which interface is actively selected.
-* Enhancement: Reduced the number of API calls made when loading the media library by passing more default values upfront.
-* Enhancement: Improved initial media library load performance by eliminating duplicate requests.
-* Enhancement: Permalink slugs now strip underscores in favor of dashes for more consistent and readable URLs.
-* Enhancement: Introduced a maximum filename length cap for image permalinks.
-* Enhancement: Improved srcset handling to more reliably serve the correct image dimensions across classic and modern editor scenarios.
-* Enhancement: Media modal styling updated to match WordPress 7.0 visual changes.
-* Enhancement: Versioned static assets to improve browser cache management across environments.
-* Bugfix: Media modal CSS effects now apply correctly on post-new.php in addition to post.php.
-* Compatibility: SVG srcset images now correctly handle varying attribute data types passed by third-party plugins.

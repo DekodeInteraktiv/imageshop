@@ -1,3 +1,26 @@
+= 1.6.2 & 1.6.3 (2026-09-02) =
+* Security: Ensure correct permissions are set when storing the Imageshop API key in the WordPress options table, to prevent unauthorized access.
+* Enhancement: Improved filename generation to give more user-friendly names to files presented in your content.
+* Enhancement: Added legacy styling for users not on WordPress 7.0 or later to properly display the media modal.
+
+= 1.6.1 (2026-07-10) =
+* Bugfix: Fixed a bug that could lead to pixelated smaller images being upscaled when `theme.json` had a non-pixel value as `contentWidth`.
+* Bugfix: Fixed a race condition leading to duplicate API calls for images without an Imageship ID associated with them.
+
+= 1.6.0 (2026-05-27) =
+* Feature: Introduced on-demand image permalinks, replacing the previous statically generated permalink variations for more flexible and up-to-date image URL handling.
+* Feature: Added support for an 'original' size option when inserting images, with refined logic for deriving the full image size.
+* Enhancement: Category filters in the media library now adapt based on which interface is actively selected.
+* Enhancement: Reduced the number of API calls made when loading the media library by passing more default values upfront.
+* Enhancement: Improved initial media library load performance by eliminating duplicate requests.
+* Enhancement: Permalink slugs now strip underscores in favor of dashes for more consistent and readable URLs.
+* Enhancement: Introduced a maximum filename length cap for image permalinks.
+* Enhancement: Improved srcset handling to more reliably serve the correct image dimensions across classic and modern editor scenarios.
+* Enhancement: Media modal styling updated to match WordPress 7.0 visual changes.
+* Enhancement: Versioned static assets to improve browser cache management across environments.
+* Bugfix: Media modal CSS effects now apply correctly on post-new.php in addition to post.php.
+* Compatibility: SVG srcset images now correctly handle varying attribute data types passed by third-party plugins.
+
 = 1.5.0 (2025-12-18) =
 * Media: Change the default setting for media uploads to not synchronize to Imageshop automatically, separating responsibilities.
 * Media: Made WebP conversion the default value for new installations.
