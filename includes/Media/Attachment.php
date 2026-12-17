@@ -1454,6 +1454,15 @@ class Attachment {
 		if ( ! is_array( $imageshop_interface ) ) {
 			$imageshop_interface = (array) $imageshop_interface;
 		}
+
+		// The API may omit the interface list, or return it empty, for some documents.
+		if ( empty( $imageshop_interface[0]->InterfaceName ) || empty( $original_image->SubDocumentPath ) ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- `$imageshop_interface[0]->InterfaceName` and `$original_image->SubDocumentPath` are provided by the SaaS API.
+			return array(
+				'width'  => 0,
+				'height' => 0,
+			);
+		}
+
 		$rest = REST_Controller::get_instance();
 
 		$url = $rest->get_document_link( $imageshop_interface[0]->InterfaceName, $original_image->SubDocumentPath ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- `$interface[0]->InterfaceName` and `$original_image->SubDocumentPath` are provided by the SaaS API.
@@ -1512,7 +1521,7 @@ class Attachment {
 		$original_image = Attachment::get_document_original_file( $media, null );
 
 		if ( $original_image && ( 0 === $original_image->Width || 0 === $original_image->Height ) ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- `$original_image->Width` and `$original_image->Height` are provided by the SaaS API.
-			$dimensions = $this->get_original_dimensions( $media->InterfaceList, $original_image ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- `$media->InterfaceList` is provided by the SaaS API.
+			$dimensions = $this->get_original_dimensions( ( $media->InterfaceList ?? array() ), $original_image ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- `$media->InterfaceList` is provided by the SaaS API.
 
 			$original_image->Width  = $dimensions['width']; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- `$original_image->Width` is provided by the SaaS API.
 			$original_image->Height = $dimensions['height']; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- `$original_image->Height` is provided by the SaaS API.
@@ -1641,7 +1650,7 @@ class Attachment {
 		$original_image     = array();
 		$original_fallbacks = array();
 
-		foreach ( $media->SubDocumentList as $document ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- `$media->SubDocumentList` is defined by the SaaS API.
+		foreach ( (array) ( $media->SubDocumentList ?? array() ) as $document ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- `$media->SubDocumentList` is defined by the SaaS API.
 			// The version name given to an original file is not consistent, but generally prefixed with "Original".
 			if ( ! empty( $document->VersionName ) && \substr( \strtolower( $document->VersionName ), 0, 8 ) === 'original' ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- `$document->VersionName` is defined by the SaaS API.
 				$original_fallbacks[] = $document;
@@ -1840,7 +1849,7 @@ class Attachment {
 		}
 
 		if ( 0 === $original_image->Width || 0 === $original_image->Height ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- `$original_image->Width` and `$original_image->Height` are provided by the SaaS API.
-			$dimensions             = $this->get_original_dimensions( $media->InterfaceList, $original_image ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- `$media->InterfaceList` is provided by the SaaS API.
+			$dimensions             = $this->get_original_dimensions( ( $media->InterfaceList ?? array() ), $original_image ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- `$media->InterfaceList` is provided by the SaaS API.
 			$original_image->Width  = $dimensions['width']; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- `$original_image->Width` is provided by the SaaS API.
 			$original_image->Height = $dimensions['height']; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- `$original_image->Height` is provided by the SaaS API.
 		}

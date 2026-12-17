@@ -47,7 +47,8 @@ Yes, all long-running tasks are available via the `wp imageshhop` command. You c
 == Changelog ==
 
 = 1.8.1 (TBD) =
-* Bugfix: Add support for more plugins that check for physical files. (Resolves issues with for example `og:image` tags in popular SEO plugins)
+* Bugfix: Add support for more plugins that check for physical files. (Resolves issues with for example `og:image` tags in popular SEO plugins).
+* Bugfix: Guard against missing API lists that caused could cause fatal errors in newer versions of PHP 8.
 * Enhancement: Make undeclared image sizes use the resized full image by default to reduce the default size of fallback images.
 * Enhancement: Disabled the new infinite scroll in WordPress core, as it does not behave as well for API-backed solutions.
 * Enhancement: Keep the media modal open while Imageshop generates the size of a newly inserted image, so it no longer shows up blank in the editor for a variable amount of time.

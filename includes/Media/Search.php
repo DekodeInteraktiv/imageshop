@@ -125,12 +125,16 @@ class Search {
 
 		$search_results = $this->imageshop->search( $this->search_attributes );
 
-		\header( 'X-WP-Total: ' . (int) $search_results->NumberOfDocuments ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- `$search_Results->NumberOfDocuments` is provided by the SaaS API.
-		\header( 'X-WP-TotalPages: ' . (int) ceil( ( $search_results->NumberOfDocuments / $this->search_attributes['Pagesize'] ) ) ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- `$search_results->NumberOfDocuments` and `$search_attributes['Pagesize']` are provided by the SaaS API.
+		// A failed search returns an empty array, and the API may omit fields, so read them defensively.
+		$number_of_documents = (int) ( $search_results->NumberOfDocuments ?? 0 ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- `$search_results->NumberOfDocuments` is provided by the SaaS API.
+		$document_list       = (array) ( $search_results->DocumentList ?? array() ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- `$search_results->DocumentList` is provided by the SaaS API.
 
-		$this->prepare_media_consent( $search_results->DocumentList ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- `$search_results->DocumentList` is provided by the SaaS API.
+		\header( 'X-WP-Total: ' . $number_of_documents );
+		\header( 'X-WP-TotalPages: ' . (int) ceil( ( $number_of_documents / $this->search_attributes['Pagesize'] ) ) );
 
-		foreach ( $search_results->DocumentList as $result ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- `$search_results->DocumentList` is provided by the SaaS API.
+		$this->prepare_media_consent( $document_list );
+
+		foreach ( $document_list as $result ) {
 			$this->attachment->append_document( $result->DocumentID, $result ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- `$result->DocumentID` is provided by the SaaS API.
 			$media[] = $this->imageshop_pseudo_post( $result, ( isset( $this->search_attributes['InterfaceIds'] ) ? $this->search_attributes['InterfaceIds'][0] : null ) );
 		}
@@ -362,8 +366,8 @@ class Search {
 				'FileSize'      => 0,
 				'FileExtension' => 'jpg',
 			);
-		} elseif ( $original_media && ( 0 === $original_media->Width || 0 === $original_media->Height ) && count( $media->InterfaceList ) >= 1 ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- `$original_media->Width`, `$original_media->Height`, and `$media->InterfaceList` are provided by the SaaS API.
-			$dimensions = $this->attachment->get_original_dimensions( $imageshop_interface, $original_media );
+		} elseif ( $original_media && ( 0 === $original_media->Width || 0 === $original_media->Height ) && ! empty( $media->InterfaceList ) ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- `$original_media->Width`, `$original_media->Height`, and `$media->InterfaceList` are provided by the SaaS API.
+			$dimensions = $this->attachment->get_original_dimensions( $media->InterfaceList, $original_media ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- `$media->InterfaceList` is provided by the SaaS API.
 
 			$original_media->Width  = $dimensions['width']; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- `$original_media->Width` is provided by the SaaS API.
 			$original_media->Height = $dimensions['height']; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- `$original_media->Height` is provided by the SaaS API.
