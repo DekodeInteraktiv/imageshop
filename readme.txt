@@ -52,6 +52,7 @@ Yes, all long-running tasks are available via the `wp imageshhop` command. You c
 * Enhancement: Disabled the new infinite scroll in WordPress core, as it does not behave as well for API-backed solutions.
 * Enhancement: Keep the media modal open while Imageshop generates the size of a newly inserted image, so it no longer shows up blank in the editor for a variable amount of time.
 * Enhancement: The attachment details modal from the Media screen now uses a resized preview image, instead of the original file image, to reduce the amount of data loaded and improve performance.
+* Enhancement: Grouped media filters, and disable Imageshop filters when browsing local libraries.
 
 = 1.8.0 (2026-11-06) =
 * Enhancement: Improved media library loading by not preparing certain image files until the user actively chooses to use them.

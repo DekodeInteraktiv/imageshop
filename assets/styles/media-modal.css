@@ -30,6 +30,42 @@
 	margin: 0;
 }
 
+/* Media modal: let the group span two grid columns, keeping labels and selects aligned with the other filters. */
+.media-modal .media-toolbar .media-toolbar-secondary > .imageshop-filter-group {
+	display: grid;
+	grid-column: span 2;
+	grid-row: 2 / span 2;
+	grid-template-columns: subgrid;
+	grid-template-rows: subgrid;
+	row-gap: 0;
+}
+.media-modal .media-toolbar .media-toolbar-secondary > .imageshop-filter-group > label {
+	grid-row: 1;
+	margin-bottom: 5px;
+}
+.media-modal .media-toolbar .media-toolbar-secondary > .imageshop-filter-group > select {
+	grid-row: 2;
+}
+
+/* Media library screen: filters are laid out with flexbox. */
+.media-frame.mode-grid .media-toolbar-secondary > .imageshop-filter-group {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin: 0 10px 0 0;
+}
+.media-frame.mode-grid .media-toolbar-secondary > .imageshop-filter-group select.attachment-filters {
+	margin: 0;
+}
+
+/* Imageshop-only filters, disabled while searching the WordPress library. */
+.imageshop-filter-disabled {
+	opacity: 0.5;
+}
+.imageshop-filter-disabled .imageshop-filter-disabled {
+	opacity: 1;
+}
+
 .media-modal .imageshop-edit-toggle-wrapper {
 	width:65%;
 	float:right;

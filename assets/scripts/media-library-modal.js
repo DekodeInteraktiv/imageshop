@@ -192,6 +192,13 @@
 	});
 
 	/**
+	 * Wrapper that visually groups related filters, such as interfaces and their categories.
+	 */
+	let ImageshopFilterGroup = wp.media.View.extend({
+		className: 'imageshop-filter-group',
+	});
+
+	/**
 	 * Extend and override wp.media.view.AttachmentsBrowser to include our new filter
 	 */
 	let AttachmentsBrowser = wp.media.view.AttachmentsBrowser;
@@ -223,46 +230,112 @@
 			// Only offer an interface selector when the API key exposes more than one interface.
 			const hasMultipleInterfaces = ( ImageshopMediaLibrary.interfaces || [] ).length > 1;
 
-			if ( hasMultipleInterfaces ) {
-				this.toolbar.set( 'ImageshopInterfaceFiltersLabel', new wp.media.view.Label({
-					value: ( ImageshopMediaLibrary.labels ? ImageshopMediaLibrary.labels.interfaces.label : 'Imageshop Interface' ),
-					attributes: {
-						'for': 'imageshop-media-library-interface'
-					},
-					priority: -75
-				}).render() );
-				this.toolbar.set( 'ImageshopInterfaceFilters', new ImageshopInterfaceFilters({
-					controller: this.controller,
-					model:      this.collection.props,
-					priority: -75
-				}).render() );
-			}
+			// Filters that only apply to Imageshop searches, disabled while searching the WordPress library.
+			const imageshopOnlyViews = [];
+			const isImageshopOrigin = () => 'wordpress' !== this.collection.props.get( 'imageshop_origin' );
+			const syncImageshopOnlyViews = () => {
+				const disabled = ! isImageshopOrigin();
 
-			this.toolbar.set( 'ImageshopLanguageFilterLabel', new wp.media.view.Label({
-				value: ( ImageshopMediaLibrary.labels ? ImageshopMediaLibrary.labels.language.label : 'Imageshop Language' ),
-				attributes: {
-					'for': 'imageshop-media-library-language'
-				},
-				priority: -75
-			}).render() );
-			this.toolbar.set( 'ImageshopLanguageFilter', new ImageshopLanguageFilter({
-				controller: this.controller,
-				model: this.collection.props,
-				priority: -75
-			}).render() );
+				imageshopOnlyViews.forEach( ( view ) => {
+					view.$el.toggleClass( 'imageshop-filter-disabled', disabled );
 
-			this.toolbar.set( 'ImageshopCategoryFiltersLabel', new wp.media.view.Label({
+					if ( 'SELECT' === view.el.tagName ) {
+						view.el.disabled = disabled;
+					}
+				} );
+			};
+
+			const categoryLabel = new wp.media.view.Label({
 				value: ( ImageshopMediaLibrary.labels ? ImageshopMediaLibrary.labels.categories.label : 'Imageshop Category' ),
 				attributes: {
 					'for': 'imageshop-media-library-category'
 				},
 				priority: -75
-			}).render() );
-			this.toolbar.set( 'ImageshopCategoryFilters', new ImageshopCategoryFilters({
+			}).render();
+			let categoryFilter = new ImageshopCategoryFilters({
 				controller: this.controller,
 				model:      this.collection.props,
 				priority: -75
-			}).render() );
+			}).render();
+
+			if ( hasMultipleInterfaces ) {
+				// Categories depend on the selected interface, so keep the two together in one visual group.
+				const filterGroup = new ImageshopFilterGroup({
+					controller: this.controller,
+					priority: -75
+				});
+				const interfaceFilter = new ImageshopInterfaceFilters({
+					controller: this.controller,
+					model:      this.collection.props,
+					priority: -75
+				}).render();
+
+				const interfaceLabel = new wp.media.view.Label({
+					value: ( ImageshopMediaLibrary.labels ? ImageshopMediaLibrary.labels.interfaces.label : 'Imageshop Interface' ),
+					attributes: {
+						'for': 'imageshop-media-library-interface'
+					},
+					priority: -75
+				}).render();
+
+				filterGroup.views.add( [
+					interfaceLabel,
+					interfaceFilter,
+					categoryLabel,
+					categoryFilter,
+				] );
+				imageshopOnlyViews.push( filterGroup, interfaceLabel, interfaceFilter, categoryLabel, categoryFilter );
+
+				this.toolbar.set( 'ImageshopInterfaceCategoryGroup', filterGroup );
+
+				interfaceFilter.$el.on( 'change', () => {
+					this.collection.props.set( { imageshop_category: '' } );
+
+					wp.apiFetch( {
+						path: '/imageshop/v1/categories/' + interfaceFilter.el.value,
+						method: 'GET'
+					} ).then( ( response ) => {
+						ImageshopMediaLibrary.categories = response;
+
+						// Replace the category selector in place, so it stays inside the group.
+						filterGroup.views.unset( categoryFilter );
+						imageshopOnlyViews.splice( imageshopOnlyViews.indexOf( categoryFilter ), 1 );
+
+						categoryFilter = new ImageshopCategoryFilters({
+							controller: this.controller,
+							model:      this.collection.props,
+							priority: -75
+						}).render();
+						filterGroup.views.add( categoryFilter );
+						imageshopOnlyViews.push( categoryFilter );
+						syncImageshopOnlyViews();
+					} );
+				} );
+			} else {
+				this.toolbar.set( 'ImageshopCategoryFiltersLabel', categoryLabel );
+				this.toolbar.set( 'ImageshopCategoryFilters', categoryFilter );
+				imageshopOnlyViews.push( categoryLabel, categoryFilter );
+			}
+
+			const languageLabel = new wp.media.view.Label({
+				value: ( ImageshopMediaLibrary.labels ? ImageshopMediaLibrary.labels.language.label : 'Imageshop Language' ),
+				attributes: {
+					'for': 'imageshop-media-library-language'
+				},
+				priority: -75
+			}).render();
+			const languageFilter = new ImageshopLanguageFilter({
+				controller: this.controller,
+				model: this.collection.props,
+				priority: -75
+			}).render();
+
+			this.toolbar.set( 'ImageshopLanguageFilterLabel', languageLabel );
+			this.toolbar.set( 'ImageshopLanguageFilter', languageFilter );
+			imageshopOnlyViews.push( languageLabel, languageFilter );
+
+			this.listenTo( this.collection.props, 'change:imageshop_origin', syncImageshopOnlyViews );
+			syncImageshopOnlyViews();
 
 			this.toolbar.set( 'ImageshopPostsPerPageFilterLabel', new wp.media.view.Label({
 				value: ( ImageshopMediaLibrary.labels ? ImageshopMediaLibrary.labels.pagination.label : 'Results per page' ),
@@ -276,55 +349,6 @@
 				model:      this.collection.props,
 				priority: -75
 			}).render() );
-
-			let ImageshopInterfaceDOM,
-				ImageshopCategoryDOM,
-				ImageshopSelectorTimer;
-
-			const setSelectors = () => {
-				ImageshopInterfaceDOM = document.getElementById( 'imageshop-media-library-interface' );
-				ImageshopCategoryDOM = document.getElementById( 'imageshop-media-library-category' );
-			}
-
-			setSelectors()
-
-			const getImageshopCategories = ( interfaceId ) => {
-				wp.apiFetch( {
-					path: '/imageshop/v1/categories/' + interfaceId,
-					method: 'GET'
-				} ).then( ( response ) => {
-					ImageshopMediaLibrary.categories = response;
-
-					this.toolbar.set( 'ImageshopCategoryFilters', new ImageshopCategoryFilters({
-						controller: this.controller,
-						model:      this.collection.props,
-						priority: -75
-					}).render() );
-				} );
-			}
-
-			const attachInterfaceChangeHandler = () => {
-				ImageshopInterfaceDOM.addEventListener( 'change', () => {
-					this.collection.props.set( { imageshop_category: '' } );
-					getImageshopCategories( ImageshopInterfaceDOM.value );
-				} );
-			}
-
-			if ( hasMultipleInterfaces ) {
-				if ( ImageshopInterfaceDOM && ImageshopCategoryDOM ) {
-					attachInterfaceChangeHandler();
-				} else {
-					ImageshopSelectorTimer = setInterval( () => {
-						setSelectors();
-
-						if ( ImageshopInterfaceDOM && ImageshopCategoryDOM ) {
-							clearInterval( ImageshopSelectorTimer );
-
-							attachInterfaceChangeHandler();
-						}
-					}, 500 );
-				}
-			}
 		}
 	});
 })();
