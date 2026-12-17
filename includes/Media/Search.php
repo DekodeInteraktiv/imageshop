@@ -136,7 +136,7 @@ class Search {
 
 		foreach ( $document_list as $result ) {
 			$this->attachment->append_document( $result->DocumentID, $result ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- `$result->DocumentID` is provided by the SaaS API.
-			$media[] = $this->imageshop_pseudo_post( $result, ( isset( $this->search_attributes['InterfaceIds'] ) ? $this->search_attributes['InterfaceIds'][0] : null ) );
+			$media[] = $this->imageshop_pseudo_post( $result, ( $this->search_attributes['InterfaceIds'][0] ?? null ) );
 		}
 
 		\wp_send_json_success( $media );
@@ -156,7 +156,7 @@ class Search {
 		$unordered_consent_notes = \get_transient( 'imageshop_consent_notes_' . \md5( \wp_json_encode( $media_ids ) ) );
 		if ( false === $unordered_consent_notes ) {
 			$consent_payload = array(
-				'interfaceId' => ( isset( $this->search_attributes['InterfaceIds'] ) ? $this->search_attributes['InterfaceIds'][0] : 0 ),
+				'interfaceId' => ( $this->search_attributes['InterfaceIds'][0] ?? 0 ),
 				'documentIds' => implode( ',', $media_ids ),
 				'language'    => $this->imageshop->get_language(),
 			);

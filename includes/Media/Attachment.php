@@ -1489,8 +1489,8 @@ class Attachment {
 		$sizes = \getimagesize( $url );
 
 		return array(
-			'width'  => $sizes[0],
-			'height' => $sizes[1],
+			'width'  => (int) ( $sizes[0] ?? 0 ),
+			'height' => (int) ( $sizes[1] ?? 0 ),
 		);
 	}
 
